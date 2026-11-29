@@ -1,6 +1,11 @@
 name: Build and publish Ubuntu package
 on:
   workflow_dispatch:
+    inputs:
+      pages_run_id:
+        description: Redeploy the signed Pages artifact from the release run for the current version
+        type: string
+        required: false
 permissions:
   contents: read
 concurrency:
@@ -8,6 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
+    if: inputs.pages_run_id == ''
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -15,7 +21,6 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - name: Check release version
@@ -77,5 +82,41 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: pages
+  recover-pages:
+    if: inputs.pages_run_id != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover the tested artifact for the published version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.pages_run_id }}
+        run: |
+          set -eu
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          version=$(cat VERSION)
+          release_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" --jq '.object.sha')
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" |
+            jq -e --arg sha "$release_sha" '.head_sha == $sha and .head_branch == "main" and .path == ".github/workflows/release.yml"'
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name github-pages --dir recovered
+      - uses: actions/upload-artifact@v4
+        with:
+          name: github-pages
+          path: recovered/artifact.tar
+          retention-days: 1
+  deploy:
+    needs: [release, recover-pages]
+    if: ${{ !cancelled() && (needs.release.result == 'success' || needs.recover-pages.result == 'success') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - uses: actions/deploy-pages@v4
         id: deployment
