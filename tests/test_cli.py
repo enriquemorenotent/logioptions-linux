@@ -1,5 +1,7 @@
 import contextlib
 import io
+import os
+import tempfile
 import subprocess
 import sys
 import unittest
@@ -16,6 +18,21 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(exit.exception.code, 0)
                 hid.assert_not_called()
                 self.assertTrue(output.getvalue())
+
+    def test_receiver_is_reserved_before_open_and_released_on_error(self):
+        from logioptions.background import acquire, lockfile
+        def fail_open(*args, **kwargs):
+            for name in ('foreground', 'device'):
+                with lockfile(name) as lock:
+                    self.assertFalse(acquire(lock, blocking=False))
+            raise OSError('disconnected')
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, XDG_RUNTIME_DIR=directory):
+            with patch.object(cli, 'LinuxHidppTransport', side_effect=fail_open):
+                with self.assertRaisesRegex(OSError, 'disconnected'):
+                    cli.main(['inspect', '--path', '/test', '--device-index', '2'])
+            for name in ('foreground', 'device'):
+                with lockfile(name) as lock:
+                    self.assertTrue(acquire(lock, blocking=False))
 
     def test_no_arguments_and_gui_open_app(self):
         gui = MagicMock()

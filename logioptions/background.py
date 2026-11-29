@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import signal
 import threading
+import time
 
 from .discovery import discover
 from .ring import RingListener, available
@@ -42,6 +43,7 @@ class BackgroundRing:
         self.ready = ready
         self.factory = listener
         self.restore_settings = restore_settings
+        self.next_status_scan = 0
         self.listener = None
         self.lease = None
 
@@ -71,11 +73,16 @@ class BackgroundRing:
                     self.restore_settings()
                 except Exception as error:
                     print(f'Device settings retry: {error}', flush=True)
-                if not self.ready():
+                ring_ready = self.ready()
+                if not ring_ready and time.monotonic() < self.next_status_scan:
                     self.stop()
                     return
                 devices, errors = self.discover()
                 batteries = BatteryCache(devices)
+                self.next_status_scan = time.monotonic() + 30
+                if not ring_ready:
+                    self.stop()
+                    return
                 from .button_actions import for_device
                 def needs_listener(descriptor):
                     if any(c['control_id'] == 416 and c['flags'] & 0x20 for c in descriptor.get('controls', [])):

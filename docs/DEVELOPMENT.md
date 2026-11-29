@@ -85,8 +85,7 @@ implements Logitech's drivers. Runtime investigation needs an isolated Windows
 or macOS environment with the relevant hardware and permission to capture it.
 
 Device artwork and fonts are included in `assets/logitech` with separate
-ownership notices; they are not GPL-licensed and redistribution permission has
-not been obtained. Installers and private hardware captures remain excluded. Tests that
+ownership notices. The project’s GPL license covers only its own work. Installers and private hardware captures remain excluded. Tests that
 need those research artifacts skip when the files are absent. The Debian package includes device-access rules and session startup.
 
 The native UI now follows the observed Options+ 2.9 device pages. See

@@ -1,4 +1,5 @@
 """Read-only session diagnostics and an explicit user-requested listener restart."""
+from pathlib import Path
 import subprocess
 from .device_status import read_rows, view
 
@@ -84,8 +85,16 @@ def device_status():
 
 
 def collect():
+    from .session import extension_override_notice
+    extension = extension_status()
+    notice = extension_override_notice(Path.home())
+    if notice:
+        if extension['status'] == 'Update needs a new login':
+            extension = dict(status='User extension needs updating', detail=notice)
+        else:
+            extension['detail'] += ' ' + notice
     return {**{key:service_status(unit) for key,unit in UNITS.items()},
-            'extension':extension_status(),'devices':device_status()}
+            'extension':extension,'devices':device_status()}
 
 
 def restart_background():

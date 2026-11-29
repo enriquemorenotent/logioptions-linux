@@ -78,6 +78,30 @@ class BackgroundTests(unittest.TestCase):
             self.assertIsNone(worker.listener)
             self.assertIsNone(worker.lease)
 
+    def test_status_updates_without_extension_and_listener_starts_when_ready(self):
+        from unittest.mock import Mock
+        from logioptions.device_status import read_rows
+        device = dict(identity='mouse', path='/test', device_index=2, name='Mouse',
+                      controls=[dict(control_id=416, flags=0x20)], battery={'percentage': 70})
+        discover = Mock(return_value=([device], []))
+        ready = Mock(return_value=False)
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, XDG_RUNTIME_DIR=directory):
+            worker = BackgroundRing(discover, ready, Listener, restore_settings=lambda: None)
+            self.addCleanup(worker.stop)
+            with patch('logioptions.background.time.monotonic', return_value=100):
+                worker.tick()
+                worker.tick()
+            discover.assert_called_once()
+            self.assertEqual(read_rows()[0]['percentage'], 70)
+            self.assertIsNone(worker.lease)
+            device['battery']['percentage'] = 69
+            with patch('logioptions.background.time.monotonic', return_value=131):
+                worker.tick()
+                self.assertEqual(read_rows()[0]['percentage'], 69)
+                ready.return_value = True
+                worker.tick()
+            self.assertIsNotNone(worker.listener)
+
     def test_bad_preferences_do_not_disable_ring(self):
         from unittest.mock import Mock
         with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, XDG_RUNTIME_DIR=directory):

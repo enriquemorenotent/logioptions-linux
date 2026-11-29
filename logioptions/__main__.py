@@ -2,6 +2,7 @@ import argparse
 import json
 import sys
 
+from .background import foreground_access
 from .device import Device
 from .hidpp import LinuxHidppTransport
 from . import haptics
@@ -75,7 +76,7 @@ def main(argv=None):
     def trace(direction, packet):
         print(json.dumps(dict(direction=direction, hex=packet.hex())), file=sys.stderr)
 
-    with LinuxHidppTransport(args.path, trace=trace if args.trace else None) as transport:
+    with foreground_access(), LinuxHidppTransport(args.path, trace=trace if args.trace else None) as transport:
         device = Device(transport, args.device_index)
         if args.command == 'inspect':
             result = device.inspect()

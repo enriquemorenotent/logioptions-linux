@@ -121,5 +121,4 @@ Copyright © 2026 Enrique Moreno Tent and contributors. The original application
 code, packaging, tests, and original icons are licensed under
 [GNU GPL version 3 only](LICENSE) (`GPL-3.0-only`). This license does not cover
 Logitech trademarks or the third-party artwork and fonts bundled in
-`assets/logitech`. Those assets retain their owners’ rights; no redistribution
-permission has been obtained. See [asset notices](assets/logitech/NOTICE.txt).
+`assets/logitech`. Those assets retain their owners’ rights. See [asset notices](assets/logitech/NOTICE.txt).
